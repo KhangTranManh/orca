@@ -2,31 +2,38 @@ import type { RemoteServerUpdateEntry } from '../../../../../shared/remote-runti
 import type { RuntimeEnvironmentStatus } from '../../../../../shared/remote-runtime/host-status/runtime-host-status'
 
 /**
- * Orders writes to each server's update entry. Every write takes the next number in one shared
- * sequence; a check or update publishes only while it holds its server's newest number, so a
- * response that sampled the host before an update (or before a removal and re-add) cannot replace
- * newer state. A refresh marks the sequence before listing servers and skips any server written
- * after that mark, so a failure written while it listed is kept.
+ * Orders writes to each server's update entry. Every check or update takes the next number in one
+ * shared sequence and publishes only while it holds its server's newest number, so a response
+ * that sampled the host earlier cannot replace newer state. A refresh marks the sequence before
+ * listing servers and leaves alone any server an update operation claimed after that mark.
  */
 export function createRemoteServerUpdateWriteOrder() {
   let sequence = 0
   const latest = new Map<string, { claim: number; pairing: number | null }>()
+  const operations = new Map<string, number>()
+  const claim = (environmentId: string, pairing: number | null): number => {
+    sequence += 1
+    latest.set(environmentId, { claim: sequence, pairing })
+    return sequence
+  }
   return {
     /** Claims the next write for this server's pairing; earlier claims can no longer publish. */
-    claim(environmentId: string, pairing: number | null): number {
-      sequence += 1
-      latest.set(environmentId, { claim: sequence, pairing })
-      return sequence
+    claim,
+    /** claim for an update operation, which a refresh begun earlier must not replace. */
+    claimOperation(environmentId: string, pairing: number | null): number {
+      const operation = claim(environmentId, pairing)
+      operations.set(environmentId, operation)
+      return operation
     },
-    isLatest(environmentId: string, claim: number): boolean {
-      return latest.get(environmentId)?.claim === claim
+    isLatest(environmentId: string, claimed: number): boolean {
+      return latest.get(environmentId)?.claim === claimed
     },
-    /** The current point in the sequence, for writtenSince. */
+    /** The current point in the sequence, for operationSince. */
     mark(): number {
       return sequence
     },
-    writtenSince(environmentId: string, mark: number): boolean {
-      return (latest.get(environmentId)?.claim ?? 0) > mark
+    operationSince(environmentId: string, mark: number): boolean {
+      return (operations.get(environmentId) ?? 0) > mark
     },
     /** The pairing revision the newest write was for: undefined before any write, null if unknown. */
     pairingOf(environmentId: string): number | null | undefined {
@@ -48,9 +55,25 @@ function verifiedRuntimeId(entry: RuntimeEnvironmentStatus | undefined): string 
 }
 
 /**
- * Servers whose update entry this status publication makes stale: the host now answers, verified,
- * as a runtime the entry did not see. A running update owns its entry and is left alone. Only a
- * change in this publication counts, so an unchanged host is never re-checked twice.
+ * Whether the host now answers, verified, as a runtime this entry did not see. A running update
+ * owns its entry, and a fresh "checking" entry already has the check that will settle it.
+ */
+export function isRemoteServerUpdateStale(
+  entry: RemoteServerUpdateEntry,
+  status: RuntimeEnvironmentStatus | undefined
+): boolean {
+  const runtimeId = verifiedRuntimeId(status)
+  return (
+    runtimeId !== null &&
+    runtimeId !== entry.runtimeId &&
+    entry.phase !== 'checking' &&
+    !UPDATE_RUNNING_PHASES.has(entry.phase)
+  )
+}
+
+/**
+ * Servers whose update entry this status publication makes stale. Only a change in this
+ * publication counts, so an unchanged host is never re-checked twice.
  */
 export function remoteServersToRecheck(
   entries: ReadonlyMap<string, RemoteServerUpdateEntry>,
@@ -59,12 +82,10 @@ export function remoteServersToRecheck(
 ): string[] {
   const stale: string[] = []
   for (const entry of entries.values()) {
-    const runtimeId = verifiedRuntimeId(statuses.get(entry.environmentId))
+    const status = statuses.get(entry.environmentId)
     if (
-      runtimeId !== null &&
-      runtimeId !== verifiedRuntimeId(previousStatuses.get(entry.environmentId)) &&
-      runtimeId !== entry.runtimeId &&
-      !UPDATE_RUNNING_PHASES.has(entry.phase)
+      verifiedRuntimeId(status) !== verifiedRuntimeId(previousStatuses.get(entry.environmentId)) &&
+      isRemoteServerUpdateStale(entry, status)
     ) {
       stale.push(entry.environmentId)
     }

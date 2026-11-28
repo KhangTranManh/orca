@@ -12,9 +12,13 @@ import {
   type RemoteServerUpdateEntry
 } from '../../../../../shared/remote-runtime/host-updates/remote-server-update-coordinator'
 import { runRemoteServerUpdateBatch } from '@/runtime/hosts/updates/remote-server-update-batch'
-import { remoteServerUpdateTransport } from './remote-server-update-transport'
 import {
-  createRemoteServerUpdateWriteOrder,
+  createRemoteServerUpdatePublisher,
+  type FencedEntry,
+  type WriteFence
+} from './remote-server-update-publisher'
+import {
+  isRemoteServerUpdateStale,
   remoteServersToRecheck
 } from './remote-server-update-write-order'
 import { pairingRevisionOf } from '../runtime-status/runtime-environment-peer-replacement'
@@ -27,13 +31,7 @@ const MAX_CONCURRENT_REMOTE_SERVER_UPDATES = 2
 // Results landing within this window of each other share one store write (each write copies the map).
 const CHECK_PUBLISH_WINDOW_MS = 100
 
-/** A write's right to publish: its claim in the write order and the pairing it describes. */
-type WriteFence = { claim: number; pairing: number | null }
-type FencedEntry = { environmentId: string; fence: WriteFence; entry: RemoteServerUpdateEntry }
-
-function pairingsById(state: AppState): Map<string, number | null> {
-  return new Map(state.runtimeEnvironments.map((env) => [env.id, pairingRevisionOf(env)]))
-}
+type CheckRun = { keepOnOffline: boolean; followUp: boolean; checkOptions?: UpdateCheckOptions }
 
 export type RemoteServerUpdatesSlice = {
   remoteServerUpdates: Map<string, RemoteServerUpdateEntry>
@@ -55,60 +53,47 @@ export const createRemoteServerUpdatesSlice: StateCreator<
   [],
   RemoteServerUpdatesSlice
 > = (set, get, store) => {
-  const writes = createRemoteServerUpdateWriteOrder()
-  const mayPublish = (
-    state: AppState,
-    pairings: ReadonlyMap<string, number | null>,
-    environmentId: string,
-    fence: WriteFence
-  ): boolean =>
-    writes.isLatest(environmentId, fence.claim) &&
-    state.remoteServerUpdates.has(environmentId) &&
-    (pairings.get(environmentId) ?? null) === fence.pairing
-  // Publishes each result that still holds the newest write for a still-listed, same-paired server.
-  const publish = (results: readonly FencedEntry[]) =>
-    set((state) => {
-      const pairings = pairingsById(state)
-      let next: Map<string, RemoteServerUpdateEntry> | null = null
-      for (const { environmentId, fence, entry } of results) {
-        if (mayPublish(state, pairings, environmentId, fence)) {
-          next ??= new Map(state.remoteServerUpdates)
-          next.set(environmentId, entry)
-        }
+  const { writes, pairingOf, pairingChanges, mayPublish, transportFor, publish } =
+    createRemoteServerUpdatePublisher(set, get)
+  // A check that sampled the host before it changed runtime: re-check it once.
+  const followUp = (environmentIds: Iterable<string>): void => {
+    const state = get()
+    for (const environmentId of environmentIds) {
+      const entry = state.remoteServerUpdates.get(environmentId)
+      if (
+        entry &&
+        isRemoteServerUpdateStale(entry, state.runtimeStatusByEnvironmentId.get(environmentId))
+      ) {
+        void get().recheckRemoteServerUpdate(environmentId)
       }
-      return next ? { remoteServerUpdates: next } : {}
-    })
-  // Inspects one server and publishes under the fence; lost contact publishes only for a fresh entry.
+    }
+  }
   const checkOne = async (
     environment: PublicKnownRuntimeEnvironment,
     fence: WriteFence,
-    keepOnOffline: boolean
+    run: CheckRun
   ): Promise<void> => {
     const clientVersion = await window.api.updater.getVersion()
     const entry = await inspectRemoteServerUpdate(
       environment,
       clientVersion,
-      remoteServerUpdateTransport
+      transportFor(environment.id, fence),
+      run.checkOptions
     )
-    if (!keepOnOffline || entry.phase !== 'offline') {
-      publish([{ environmentId: environment.id, fence, entry }])
+    // Lost contact proves nothing about a known entry, but a fresh one must not stay "checking".
+    const fresh = get().remoteServerUpdates.get(environment.id)?.phase === 'checking'
+    if (entry.phase === 'offline' && run.keepOnOffline && !fresh) {
+      return
+    }
+    publish([{ environmentId: environment.id, fence, entry }])
+    if (run.followUp) {
+      followUp([environment.id])
     }
   }
   // A re-pair under the same ID, or a removal and re-add, is another server: its entry starts over,
-  // and a removed server's entry goes. Either claim fences the old pairing's update and checks.
+  // and a removed server's entry goes. Either claim ends the old pairing's update and checks.
   const reconcilePairings = (environments: readonly PublicKnownRuntimeEnvironment[]): void => {
-    const byId = new Map(environments.map((environment) => [environment.id, environment]))
-    const removed: string[] = []
-    const repaired: PublicKnownRuntimeEnvironment[] = []
-    for (const environmentId of get().remoteServerUpdates.keys()) {
-      const environment = byId.get(environmentId)
-      const recorded = writes.pairingOf(environmentId)
-      if (!environment) {
-        removed.push(environmentId)
-      } else if (recorded != null && recorded !== pairingRevisionOf(environment)) {
-        repaired.push(environment)
-      }
-    }
+    const { removed, repaired } = pairingChanges(get().remoteServerUpdates, environments)
     if (removed.length === 0 && repaired.length === 0) {
       return
     }
@@ -130,7 +115,7 @@ export const createRemoteServerUpdatesSlice: StateCreator<
       return { remoteServerUpdates: next }
     })
     for (const { environment, fence } of fences) {
-      void checkOne(environment, fence, false)
+      void checkOne(environment, fence, { keepOnOffline: false, followUp: true })
     }
   }
   // Why: an update can land outside the update flow (Update anyway, a deferred update retried on
@@ -187,33 +172,38 @@ export const createRemoteServerUpdatesSlice: StateCreator<
         remoteServerUpdatesChecking: true,
         ...(checkOptions ? { remoteServerUpdateCheckOptions: checkOptions } : {})
       })
-      // Any write after this mark (a failure, a queued update, a newer check) outranks this refresh.
+      // An update claimed after this mark outranks this refresh; everything else it owns and settles.
       const begun = writes.mark()
+      const catalogAtRequest = get().runtimeEnvironments
       const results: FencedEntry[] = []
-      let flushScheduled = false
+      let timer: number | null = null
       const flush = (): void => {
-        flushScheduled = false
+        if (timer !== null) {
+          window.clearTimeout(timer)
+          timer = null
+        }
         if (results.length > 0) {
           publish(results.splice(0))
         }
       }
+      const owned = new Map<string, WriteFence>()
       try {
         const listed = await window.api.runtimeEnvironments.list()
-        const environments = listed.filter(isListedRemoteServer)
-        get().setRuntimeEnvironments(listed)
+        // A catalog published while this list was in flight is newer; never replace it with this answer.
+        if (get().runtimeEnvironments === catalogAtRequest) {
+          get().setRuntimeEnvironments(listed)
+        }
+        const environments = get().runtimeEnvironments.filter(isListedRemoteServer)
         const previous = get().remoteServerUpdates
-        const fences = new Map<string, WriteFence>()
         const initial = new Map<string, RemoteServerUpdateEntry>()
         for (const environment of environments) {
           const pairing = pairingRevisionOf(environment)
           const existing = previous.get(environment.id)
           const recorded = writes.pairingOf(environment.id)
           const sameServer = existing !== undefined && (recorded == null || recorded === pairing)
-          if (sameServer && writes.writtenSince(environment.id, begun)) {
-            initial.set(environment.id, { ...existing, name: environment.name })
-            continue
+          if (!sameServer || !writes.operationSince(environment.id, begun)) {
+            owned.set(environment.id, { claim: writes.claim(environment.id, pairing), pairing })
           }
-          fences.set(environment.id, { claim: writes.claim(environment.id, pairing), pairing })
           initial.set(
             environment.id,
             sameServer
@@ -225,26 +215,25 @@ export const createRemoteServerUpdatesSlice: StateCreator<
         const clientVersion = await window.api.updater.getVersion()
         await Promise.allSettled(
           environments.map(async (environment) => {
-            const fence = fences.get(environment.id)
+            const fence = owned.get(environment.id)
             if (!fence) {
               return
             }
             const entry = await inspectRemoteServerUpdate(
               environment,
               clientVersion,
-              remoteServerUpdateTransport,
+              transportFor(environment.id, fence),
               checkOptions
             )
             results.push({ environmentId: environment.id, fence, entry })
-            if (!flushScheduled) {
-              flushScheduled = true
-              window.setTimeout(flush, CHECK_PUBLISH_WINDOW_MS)
-            }
+            timer ??= window.setTimeout(flush, CHECK_PUBLISH_WINDOW_MS)
           })
         )
         flush()
+        followUp(owned.keys())
         set({ remoteServerUpdatesLastCheckedAt: Date.now() })
       } finally {
+        flush()
         set({ remoteServerUpdatesChecking: false })
       }
     },
@@ -267,11 +256,11 @@ export const createRemoteServerUpdatesSlice: StateCreator<
       if (entries.length === 0) {
         return
       }
-      const pairings = pairingsById(state)
-      // One claim per operation: its progress publishes only until anything else writes the entry.
+      // One claim per operation, bound to the pairing it was approved for.
       const operations = entries.map((entry) => {
-        const pairing = pairings.get(entry.environmentId) ?? null
-        return { entry, fence: { claim: writes.claim(entry.environmentId, pairing), pairing } }
+        const pairing = pairingOf(state, entry.environmentId)
+        const claim = writes.claimOperation(entry.environmentId, pairing)
+        return { entry, fence: { claim, pairing } }
       })
       set((current) => {
         const next = new Map(current.remoteServerUpdates)
@@ -287,7 +276,7 @@ export const createRemoteServerUpdatesSlice: StateCreator<
           async ({ entry, fence }) => {
             const { environmentId } = entry
             const current = get()
-            if (!mayPublish(current, pairingsById(current), environmentId, fence)) {
+            if (!mayPublish(current, environmentId, fence)) {
               return
             }
             // Revoked or replaced while queued: put the entry back as it was, without starting.
@@ -299,7 +288,7 @@ export const createRemoteServerUpdatesSlice: StateCreator<
             }
             await runRemoteServerUpdate(
               entry,
-              remoteServerUpdateTransport,
+              transportFor(environmentId, fence),
               (progress) => publish([{ environmentId, fence, entry: progress }]),
               checkOptions ? { checkOptions } : undefined
             )
@@ -316,8 +305,8 @@ export const createRemoteServerUpdatesSlice: StateCreator<
         return
       }
       const pairing = pairingRevisionOf(environment)
-      // An unreachable host proves nothing new; keep the entry and retry on the next contact change.
-      await checkOne(environment, { claim: writes.claim(environmentId, pairing), pairing }, true)
+      const fence = { claim: writes.claim(environmentId, pairing), pairing }
+      await checkOne(environment, fence, { keepOnOffline: true, followUp: false })
     }
   }
 }
