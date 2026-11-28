@@ -14,7 +14,11 @@ import { useNativeChatRestartRuntimes } from '../../native-chat-recovery/offers/
 import type { ResumeRun } from '../../native-chat-recovery/runs/native-chat-resume-run'
 import { useLatestSkillUpdateRun } from '../../skills/freshness/skill-update-run-store'
 import type { AgentCliUpdateGroup } from '../updates/AgentCliUpdateList'
-import { resumeHostHasItems, summarizeResumeHost, type ResumeHostSummary } from './attention-summary'
+import {
+  resumeHostHasItems,
+  summarizeResumeHost,
+  type ResumeHostSummary
+} from './attention-summary'
 import {
   agentCliUpdatesNotice,
   appUpdateNotice,
@@ -28,7 +32,10 @@ export type AttentionHost = Readonly<{
   /** Null for this computer. */
   name: string | null
   /** The pill only resumes, retries and reopens the host's resume list. */
-  store: Pick<NativeChatRestartStore, 'continueNativeChatRestartOffer' | 'reopenNativeChatRestartOffer'>
+  store: Pick<
+    NativeChatRestartStore,
+    'continueNativeChatRestartOffer' | 'reopenNativeChatRestartOffer'
+  >
   summary: ResumeHostSummary
 }>
 
@@ -44,7 +51,9 @@ type StoreSnapshot = Readonly<{ offer: NativeChatRestartOffer; run: ResumeRun | 
 const snapshotCache = new WeakMap<readonly NativeChatRestartStore[], readonly StoreSnapshot[]>()
 
 /** The same list object while its stores are the same, so subscriptions survive re-renders. */
-function useStableStores(stores: readonly NativeChatRestartStore[]): readonly NativeChatRestartStore[] {
+function useStableStores(
+  stores: readonly NativeChatRestartStore[]
+): readonly NativeChatRestartStore[] {
   const [stable, setStable] = useState(stores)
   const same = stable.length === stores.length && stable.every((store, i) => store === stores[i])
   if (!same) {

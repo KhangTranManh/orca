@@ -3,11 +3,19 @@ import { AlertCircle, CheckCircle2, Loader2, RotateCcw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
 import { MiddleEllipsisLabel } from '../../new-workspace/run-target/MiddleEllipsisLabel'
-import { AgentCliUpdateList, type AgentCliUpdateGroup, type AgentCliUpdateRow } from '../updates/AgentCliUpdateList'
+import {
+  AgentCliUpdateList,
+  type AgentCliUpdateGroup,
+  type AgentCliUpdateRow
+} from '../updates/AgentCliUpdateList'
 import type { ResumeHostSummary } from './attention-summary'
 import type { AttentionUpdateId, AttentionUpdateNotice } from './attention-update-notices'
 
-export type AttentionHostRow = Readonly<{ key: string; name: string | null; summary: ResumeHostSummary }>
+export type AttentionHostRow = Readonly<{
+  key: string
+  name: string | null
+  summary: ResumeHostSummary
+}>
 
 export type AttentionPopoverActions = Readonly<{
   onShowHost: (key: string) => void
@@ -85,7 +93,9 @@ function hostLines(summary: ResumeHostSummary, t: Translate): HostLine[] {
       id: 'failed',
       icon: <AlertCircle className={`${ICON} text-status-warning`} />,
       status: summary.unconfirmed
-        ? t('statusBar.attention.toCheck', '{{count}} to check', { count: summary.failureIds.length })
+        ? t('statusBar.attention.toCheck', '{{count}} to check', {
+            count: summary.failureIds.length
+          })
         : t('statusBar.attention.failed', '{{count}} failed', { count: summary.failureIds.length }),
       action: summary.retryIds.length > 0 ? 'retry' : undefined
     })
@@ -213,9 +223,5 @@ export function StatusBarAttentionPopoverBody({
       />
     )
   }
-  return (
-    <div className="flex flex-col divide-y divide-border">
-      {sections}
-    </div>
-  )
+  return <div className="flex flex-col divide-y divide-border">{sections}</div>
 }

@@ -82,16 +82,19 @@ vi.mock('../skills/freshness/skill-update-run-store', async (importOriginal) => 
     startedAt: 1
   })
 }))
-vi.mock('../native-chat-recovery/offers/native-chat-resume-on-restart-store', async (importOriginal) => {
-  const actual = await importOriginal<typeof RestartStoreModule>()
-  return {
-    ...actual,
-    useLocalRestartOffersEnabled: () => true,
-    useNativeChatRestartOffer: (_enabled: boolean, store: unknown) =>
-      store === fixtures.remoteStore ? fixtures.remoteOffer : fixtures.localOffer,
-    useNativeChatRestartRun: () => null
+vi.mock(
+  '../native-chat-recovery/offers/native-chat-resume-on-restart-store',
+  async (importOriginal) => {
+    const actual = await importOriginal<typeof RestartStoreModule>()
+    return {
+      ...actual,
+      useLocalRestartOffersEnabled: () => true,
+      useNativeChatRestartOffer: (_enabled: boolean, store: unknown) =>
+        store === fixtures.remoteStore ? fixtures.remoteOffer : fixtures.localOffer,
+      useNativeChatRestartRun: () => null
+    }
   }
-})
+)
 vi.mock('../native-chat-recovery/offers/native-chat-restart-runtimes', () => ({
   useNativeChatRestartRuntimes: () => [
     { environment: { id: 'env-build', name: 'build-box' }, store: fixtures.remoteStore }

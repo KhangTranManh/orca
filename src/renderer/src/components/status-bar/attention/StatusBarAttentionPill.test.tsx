@@ -28,7 +28,11 @@ function fakeStore() {
   }
 }
 
-const notice = (id: AttentionUpdateNotice['id'], name: string, status: string): AttentionUpdateNotice => ({
+const notice = (
+  id: AttentionUpdateNotice['id'],
+  name: string,
+  status: string
+): AttentionUpdateNotice => ({
   id,
   name,
   status,
@@ -51,9 +55,24 @@ beforeEach(() => {
   studioMac = fakeStore()
   const value: StatusBarAttention = {
     hosts: [
-      { key: 'local', name: null, store: local, summary: { ...EMPTY_RESUME_HOST, pendingIds: ['l1', 'l2', 'l3'] } },
-      { key: 'env-build', name: 'build-box', store: buildBox, summary: { ...EMPTY_RESUME_HOST, pendingIds: ['b1', 'b2', 'b3', 'b4', 'b5'] } },
-      { key: 'env-studio', name: 'studio-mac', store: studioMac, summary: { ...EMPTY_RESUME_HOST, failureIds: ['s1'], retryIds: ['s1'] } }
+      {
+        key: 'local',
+        name: null,
+        store: local,
+        summary: { ...EMPTY_RESUME_HOST, pendingIds: ['l1', 'l2', 'l3'] }
+      },
+      {
+        key: 'env-build',
+        name: 'build-box',
+        store: buildBox,
+        summary: { ...EMPTY_RESUME_HOST, pendingIds: ['b1', 'b2', 'b3', 'b4', 'b5'] }
+      },
+      {
+        key: 'env-studio',
+        name: 'studio-mac',
+        store: studioMac,
+        summary: { ...EMPTY_RESUME_HOST, failureIds: ['s1'], retryIds: ['s1'] }
+      }
     ],
     notices: [
       notice('app', 'Orca', 'Update ready'),
@@ -69,7 +88,13 @@ beforeEach(() => {
           {
             hostKey: '',
             agent: 'claude',
-            update: { agent: 'claude', installedVersion: '2.1.0', latestVersion: '2.2.0', command: 'claude update', runnable: true },
+            update: {
+              agent: 'claude',
+              installedVersion: '2.1.0',
+              latestVersion: '2.2.0',
+              command: 'claude update',
+              runnable: true
+            },
             run: null
           }
         ]
@@ -119,7 +144,13 @@ it('resumes, retries and shows each computer through its own resume store', asyn
   expect(checkAgentCliUpdatesOnOpen).toHaveBeenCalledTimes(1)
   const resumeButtons = await screen.findAllByRole('button', { name: 'Resume' })
   await user.click(resumeButtons[1]!)
-  expect(buildBox.continueNativeChatRestartOffer).toHaveBeenCalledWith(['b1', 'b2', 'b3', 'b4', 'b5'])
+  expect(buildBox.continueNativeChatRestartOffer).toHaveBeenCalledWith([
+    'b1',
+    'b2',
+    'b3',
+    'b4',
+    'b5'
+  ])
   await waitFor(() => expect(screen.queryByRole('button', { name: 'Resume all' })).toBeNull())
 
   await user.click(pill())

@@ -198,14 +198,16 @@ export function StatusBarVisibilityMenu({
               <Blocks className="size-3.5" />
               {t('auto.components.settings.PluginsSettingsSection.title', 'Plugins')}
               {pluginsShortcut.length > 0 ? (
-                <DropdownMenuShortcut className="inline-flex items-center gap-1">
-                  {pluginsShortcut.map((combo) => (
-                    <ShortcutKeyCombo
-                      key={`${combo.doubleTap}:${combo.keys.join('+')}`}
-                      keys={combo.keys}
-                      doubleTap={combo.doubleTap}
-                    />
-                  ))}
+                <DropdownMenuShortcut>
+                  <span className="inline-flex items-center gap-1">
+                    {pluginsShortcut.map((combo) => (
+                      <ShortcutKeyCombo
+                        key={`${combo.doubleTap}:${combo.keys.join('+')}`}
+                        keys={combo.keys}
+                        doubleTap={combo.doubleTap}
+                      />
+                    ))}
+                  </span>
                 </DropdownMenuShortcut>
               ) : null}
             </DropdownMenuItem>

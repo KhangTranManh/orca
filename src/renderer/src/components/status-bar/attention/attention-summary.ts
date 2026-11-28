@@ -1,5 +1,8 @@
 import type { NativeChatRestartOffer } from '../../native-chat-recovery/offers/native-chat-restart-host-offer'
-import { resumeRunInFlight, type ResumeRun } from '../../native-chat-recovery/runs/native-chat-resume-run'
+import {
+  resumeRunInFlight,
+  type ResumeRun
+} from '../../native-chat-recovery/runs/native-chat-resume-run'
 import {
   resumeFailureGuidance,
   resumeFailureSelectable

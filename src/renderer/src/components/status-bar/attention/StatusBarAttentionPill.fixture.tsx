@@ -16,7 +16,11 @@ import type { AttentionHostRow, AttentionPopoverActions } from './StatusBarAtten
 import { StatusBarAttentionPillView } from './StatusBarAttentionPill'
 
 // Invented computers and agents only.
-const host = (key: string, name: string | null, summary: Partial<ResumeHostSummary>): AttentionHostRow => ({
+const host = (
+  key: string,
+  name: string | null,
+  summary: Partial<ResumeHostSummary>
+): AttentionHostRow => ({
   key,
   name,
   summary: { ...EMPTY_RESUME_HOST, ...summary }
@@ -69,12 +73,27 @@ function Bar({ hosts, updates }: Scenario): React.JSX.Element | null {
     updates === 'all'
       ? [
           appUpdateNotice(READY, t),
-          agentCliUpdatesNotice(cliGroups.flatMap((group) => group.rows), t),
-          serverUpdatesNotice([{ phase: 'updated' }, { phase: 'downloading' }, { phase: 'queued' }], true, t),
-          skillUpdateNotice({ state: 'error', targetKey: 'local', names: ['example'], finishedAt: 1, message: 'x' }, t)
+          agentCliUpdatesNotice(
+            cliGroups.flatMap((group) => group.rows),
+            t
+          ),
+          serverUpdatesNotice(
+            [{ phase: 'updated' }, { phase: 'downloading' }, { phase: 'queued' }],
+            true,
+            t
+          ),
+          skillUpdateNotice(
+            { state: 'error', targetKey: 'local', names: ['example'], finishedAt: 1, message: 'x' },
+            t
+          )
         ].filter((notice): notice is AttentionUpdateNotice => notice !== null)
       : updates === 'cli'
-        ? [agentCliUpdatesNotice(cliGroups.flatMap((group) => group.rows), t)!]
+        ? [
+            agentCliUpdatesNotice(
+              cliGroups.flatMap((group) => group.rows),
+              t
+            )!
+          ]
         : []
   const { headline, dot } = summarizeAttention(
     hosts.map((entry) => entry.summary),

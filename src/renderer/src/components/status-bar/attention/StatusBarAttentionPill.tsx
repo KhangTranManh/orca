@@ -34,16 +34,22 @@ function headlineIcon(headline: AttentionHeadline): React.ReactNode {
 }
 
 function headlineLabel(headline: AttentionHeadline): string {
-  return headline.kind === 'resuming' ? `${headline.done}/${headline.total}` : String(headline.count)
+  return headline.kind === 'resuming'
+    ? `${headline.done}/${headline.total}`
+    : String(headline.count)
 }
 
 function headlineAria(headline: AttentionHeadline, t: Translate): string {
   switch (headline.kind) {
     case 'resume':
-      return t('auto.components.status.bar.NativeChatResumeStatusSegment.labelCount', '{{count}} agents to resume', {
-        count: headline.count,
-        defaultValue_one: '{{count}} agent to resume'
-      })
+      return t(
+        'auto.components.status.bar.NativeChatResumeStatusSegment.labelCount',
+        '{{count}} agents to resume',
+        {
+          count: headline.count,
+          defaultValue_one: '{{count}} agent to resume'
+        }
+      )
     case 'resuming':
       return t(
         'auto.components.status.bar.NativeChatResumeStatusSegment.resumingProgressLabel',
@@ -118,15 +124,17 @@ export function StatusBarAttentionPillView({
               <span className="relative inline-flex">
                 {headlineIcon(headline)}
                 {dot ? (
-                  // Why: amber = Orca's "needs attention" convention, as on the floating workspace button.
+                  // Why: the warning tone is Orca's "needs attention" color.
                   <span
                     aria-hidden
                     data-attention-dot=""
-                    className="pointer-events-none absolute -right-0.5 -top-0.5 size-1.5 rounded-full bg-amber-500 ring-1 ring-[var(--bg-titlebar,var(--card))]"
+                    className="pointer-events-none absolute -right-0.5 -top-0.5 size-1.5 rounded-full bg-status-warning ring-1 ring-[var(--bg-titlebar,var(--card))]"
                   />
                 ) : null}
               </span>
-              <span className="text-[11px] tabular-nums text-foreground">{headlineLabel(headline)}</span>
+              <span className="text-[11px] tabular-nums text-foreground">
+                {headlineLabel(headline)}
+              </span>
             </button>
           </PopoverTrigger>
         </TooltipTrigger>
@@ -139,7 +147,7 @@ export function StatusBarAttentionPillView({
         side="top"
         align="end"
         sideOffset={6}
-        className="max-h-[min(32rem,var(--radix-popover-content-available-height))] w-80 max-w-[calc(100vw-1rem)] overflow-y-auto p-0"
+        className="max-h-[min(32rem,var(--radix-popover-content-available-height))] w-80 max-w-[calc(100vw-1rem)] overflow-y-auto scrollbar-sleek"
       >
         <StatusBarAttentionPopoverBody
           hosts={hosts}

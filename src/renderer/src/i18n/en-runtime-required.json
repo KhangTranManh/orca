@@ -1198,28 +1198,12 @@
       "status": {
         "bar": {
           "NativeChatResumeStatusSegment": {
-            "ariaLabelCount_one": "{{count}} agent available to resume",
-            "ariaLabelCount_other": "{{count}} agents available to resume",
-            "chatsFailedAria_one": "{{count}} agent failed to resume. Click for details.",
-            "chatsFailedAria_other": "{{count}} agents failed to resume. Click for details.",
             "chatsFailedLabel_one": "{{count}} agent failed to resume",
             "chatsFailedLabel_other": "{{count}} agents failed to resume",
-            "checkAriaCount_one": "{{count}} agent to check after resuming. Click for details.",
-            "checkAriaCount_other": "{{count}} agents to check after resuming. Click for details.",
-            "checkLabelCount_one": "{{count}} agent to check",
-            "checkLabelCount_other": "{{count}} agents to check",
-            "checkTooltip": "Agents Orca couldn’t resume, or couldn’t confirm it resumed, after the restart. Click for details.",
-            "failedTooltip": "Agents Orca could not resume after the restart. Click for details.",
             "labelCount_one": "{{count}} agent to resume",
             "labelCount_other": "{{count}} agents to resume",
-            "resumedAriaCount_one": "{{count}} agent resumed. Click to see it.",
-            "resumedAriaCount_other": "{{count}} agents resumed. Click to see them.",
             "resumedLabelCount_one": "{{count}} agent resumed",
-            "resumedLabelCount_other": "{{count}} agents resumed",
-            "resumedTooltip": "Agents Orca resumed after the restart. Click to see them.",
-            "resumingProgressAria": "Resuming agents, {{value0}} of {{value1}} done. Click to open details.",
-            "resumingTooltip": "Restoring interrupted agents and asking them to carry on…",
-            "tooltip": "Open interrupted agents available to resume"
+            "resumedLabelCount_other": "{{count}} agents resumed"
           },
           "PortsStatusSegment": {
             "portsAria_one": "Ports, {{count}} workspace port",
@@ -1242,12 +1226,8 @@
             "orphanCount_other": "{{count}} orphans"
           },
           "SkillUpdateStatusSegment": {
-            "attentionAria": "Some skill updates were skipped. Click to open details.",
-            "attentionLabel": "Skills need attention",
-            "runningAria": "Skills updating. Click to open details.",
             "runningSkills_one": "Updating {{count}} skill…",
-            "runningSkills_other": "Updating {{count}} skills…",
-            "successAria": "Skills updated. Click to open details."
+            "runningSkills_other": "Updating {{count}} skills…"
           },
           "SshStatusSegment": {
             "moreSshHostMatches_one": "{{count}} more match. Keep typing to narrow it down.",
@@ -1263,11 +1243,6 @@
             "rateLimitResetsUnsupportedWsl_other": "{{count}} resets available · not in WSL yet",
             "staleCodexSessions_one": "{{count}} Codex session is still on the old account.",
             "staleCodexSessions_other": "{{count}} Codex sessions are still on the old account."
-          },
-          "UpdateStatusSegment": {
-            "5cd13105a3": "Update failed. Click to expand.",
-            "962404f68e": "Update ready to install. Click to expand.",
-            "fd1d3b3a1d": "Update downloading, {{value0}} percent. Click to expand."
           },
           "WorkspaceSpaceManagerPanel": {
             "removedFromSpace_one": "{{count}} workspace removed from Space.",
@@ -4112,10 +4087,6 @@
       "unknownReleaseChannel": "Unknown release channel \"{{channel}}\".",
       "unsignedDevChannel": "{{channel}} builds are unsigned, and this signed build only installs updates signed by Orca's publisher. Download the installer from the release page and run it once — updates work normally from there, including back to Stable.",
       "updateServerUnreachable": "Couldn't reach the update server. Try again in a few minutes."
-    },
-    "installBlock": {
-      "preparingAriaLabel": "Preparing update. Click to expand.",
-      "waitingAriaLabel": "Update waiting for other Orca instances. Click to expand."
     }
   },
   "workspace": {

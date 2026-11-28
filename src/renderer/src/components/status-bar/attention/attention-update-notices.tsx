@@ -82,7 +82,7 @@ export function appUpdateNotice(
     return {
       id: 'app',
       name,
-      icon: <CheckCircle2 className={`${ICON} text-emerald-500`} />,
+      icon: <CheckCircle2 className={`${ICON} text-status-success`} />,
       status: t('auto.components.status.bar.UpdateStatusSegment.57a29c3b0e', 'Update ready'),
       tooltip: t(
         'auto.components.status.bar.UpdateStatusSegment.9d13213a56',
@@ -95,7 +95,7 @@ export function appUpdateNotice(
   return {
     id: 'app',
     name,
-    icon: <AlertCircle className={`${ICON} text-yellow-500`} />,
+    icon: <AlertCircle className={`${ICON} text-status-warning`} />,
     status: t('auto.components.status.bar.UpdateStatusSegment.8533c12c3c', 'Update failed'),
     tooltip: t(
       'auto.components.status.bar.UpdateStatusSegment.2201df6987',
@@ -182,12 +182,19 @@ export function skillUpdateNotice(run: SkillUpdateRun, t: Translate): AttentionU
       id: 'skills',
       name,
       icon: <Loader2 className={`${ICON} animate-spin text-muted-foreground`} />,
-      status: t('auto.components.status.bar.SkillUpdateStatusSegment.runningLabel', 'Updating skills'),
+      status: t(
+        'auto.components.status.bar.SkillUpdateStatusSegment.runningLabel',
+        'Updating skills'
+      ),
       tooltip:
         run.names.length === 1
-          ? t('auto.components.status.bar.SkillUpdateStatusSegment.runningOne', 'Updating {{value0}}…', {
-              value0: run.names[0]
-            })
+          ? t(
+              'auto.components.status.bar.SkillUpdateStatusSegment.runningOne',
+              'Updating {{value0}}…',
+              {
+                value0: run.names[0]
+              }
+            )
           : t(
               'auto.components.status.bar.SkillUpdateStatusSegment.runningSkills',
               'Updating {{count}} skills…',
@@ -200,8 +207,11 @@ export function skillUpdateNotice(run: SkillUpdateRun, t: Translate): AttentionU
     return {
       id: 'skills',
       name,
-      icon: <CheckCircle2 className={`${ICON} text-emerald-500`} />,
-      status: t('auto.components.status.bar.SkillUpdateStatusSegment.successLabel', 'Skills updated'),
+      icon: <CheckCircle2 className={`${ICON} text-status-success`} />,
+      status: t(
+        'auto.components.status.bar.SkillUpdateStatusSegment.successLabel',
+        'Skills updated'
+      ),
       tooltip: updatedSkillsLabel(run.summary, t),
       attention: false
     }
@@ -209,7 +219,7 @@ export function skillUpdateNotice(run: SkillUpdateRun, t: Translate): AttentionU
   return {
     id: 'skills',
     name,
-    icon: <AlertCircle className={`${ICON} text-yellow-500`} />,
+    icon: <AlertCircle className={`${ICON} text-status-warning`} />,
     status: t('auto.components.skills.skillPlanOpCopy.needsAttention', 'Needs attention'),
     tooltip: t(
       'auto.components.status.bar.SkillUpdateStatusSegment.attentionTooltip',
