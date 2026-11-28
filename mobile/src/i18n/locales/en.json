@@ -7228,10 +7228,6 @@
       "leftMoved": "{{reason}} {{name}} is under {{bot}} now; move it back from its menu."
     },
     "import": {
-      "chooseFolderTitle": "Choose a folder",
-      "onHost": "On {{host}}",
-      "loadingFolders": "Loading folders…",
-      "selectFolder": "Select folder",
       "oldBot": "Old bot",
       "importedAs": "imported before as {{bot}}",
       "defaultProfile": "default profile",
@@ -7263,7 +7259,6 @@
       "keysStay": "Keys and logins stay behind",
       "nudgeOne": "We found a bot in {{app}}.",
       "nudgeMany": "We found {{count}} bots in {{app}}.",
-      "noFolders": "No folders",
       "more": "More actions",
       "makeNew": "Make a new bot instead"
     },
@@ -8740,5 +8735,15 @@
     "headerMissing": "Fill in {{header}} to add this server.",
     "servers": "Servers",
     "unreadable": "Saved sign-in or key can’t be opened. Sign in again."
+  },
+  "hostFolders": {
+    "chooseFolderTitle": "Choose a folder",
+    "onHost": "On {{host}}",
+    "loadingFolders": "Loading folders…",
+    "noFolders": "No folders",
+    "computer": "Computer",
+    "enclosingFolder": "Enclosing folder",
+    "chooseADrive": "Choose a drive",
+    "selectFolder": "Select folder"
   }
 }
