@@ -4,14 +4,14 @@ import { STAR_NAG_INITIAL_THRESHOLD } from '../../shared/feature-education/star-
 import { checkOrcaStarred } from '../github/client/fetch/orca-star'
 import type { Store } from '../persistence/loading-store/store'
 import type { StatsCollector } from '../stats/collector'
-import { track } from '../telemetry/client'
 import type {
   StarNagOutcome,
   StarNagPromptMode,
   StarNagPromptSource
 } from '../../shared/telemetry/star-nag-telemetry'
 import { type StarNagPromptSession, trackStarNagSessionOutcome } from './prompt-session-telemetry'
-import { createStarNagPromptContext } from './prompt-context'
+import { createStarNagPromptContext, trackStarNagAlreadyStarredSuppressed } from './prompt-context'
+import { broadcastStarNagHide } from './broadcast-hide'
 import { logStarNagConsoleEvent } from './console-events'
 import { StarNagAgentValueMoment, type AgentValueMomentPreparation } from './agent-value-moment'
 import { deferAfterStarNagWebHandoff } from './web-handoff'
@@ -35,6 +35,8 @@ export class StarNagService {
   private pendingOnboardingCompleted = false
   // Dismissal backoff/telemetry must use delivered prompt context, not later thresholds or sources.
   private promptSession: StarNagPromptSession | null = null
+  // Names each broadcast prompt, so a window that could not put one on screen hands back only that one.
+  private lastPromptId = 0
   private agentValueMoment: StarNagAgentValueMoment
 
   constructor(store: Store, stats: StatsCollector) {
@@ -49,7 +51,8 @@ export class StarNagService {
       isPromptVisible: () => this.promptVisible,
       isCooldownActive: (deferredUntil) => this.isCooldownActive(deferredUntil),
       markCompleted: () => this.markCompleted(),
-      trackAlreadyStarredSuppressed: () => this.trackAlreadyStarredSuppressed('agent_value_moment'),
+      trackAlreadyStarredSuppressed: () =>
+        trackStarNagAlreadyStarredSuppressed(this.store, this.stats, 'agent_value_moment'),
       broadcastShow: (mode) => this.broadcastShow('agent_value_moment', mode)
     })
   }
@@ -77,6 +80,9 @@ export class StarNagService {
     ipc.handle('star-nag:agentValueMoment', () => this.prepareAgentValueMoment())
     ipc.handle('star-nag:showAgentValueMoment', () => this.showPreparedAgentValueMoment())
     ipc.handle('star-nag:onboardingCompleted', () => this.onboardingCompleted())
+    ipc.handle('star-nag:releaseUnshown', (_event, promptId: unknown) =>
+      this.releaseUnshown(promptId)
+    )
   }
 
   private handleAgentSpawned(total: number): void {
@@ -114,7 +120,7 @@ export class StarNagService {
         return this.broadcastShow(source, 'web', surface)
       }
       if (starred) {
-        this.trackAlreadyStarredSuppressed(source)
+        trackStarNagAlreadyStarredSuppressed(this.store, this.stats, source)
         // Persist permanent suppression for externally verified stars.
         this.markCompleted()
         return false
@@ -167,20 +173,13 @@ export class StarNagService {
       return false
     }
     const context = createStarNagPromptContext(this.store, this.stats, source, mode)
-    win.webContents.send('star-nag:show', { mode, surface })
+    this.lastPromptId += 1
+    win.webContents.send('star-nag:show', { mode, surface, promptId: this.lastPromptId })
     this.promptVisible = true
     this.promptSession = context
     this.trackOutcome('shown')
     logStarNagConsoleEvent(this.store, this.stats, 'star_nag_shown', source)
     return true
-  }
-
-  private broadcastHide(): void {
-    for (const win of BrowserWindow.getAllWindows()) {
-      if (!win.isDestroyed()) {
-        win.webContents.send('star-nag:hide')
-      }
-    }
   }
 
   private trackOutcome(
@@ -192,13 +191,6 @@ export class StarNagService {
       return
     }
     trackStarNagSessionOutcome(session, outcome, options)
-  }
-
-  private trackAlreadyStarredSuppressed(source: StarNagPromptSource): void {
-    track('star_nag_outcome', {
-      ...createStarNagPromptContext(this.store, this.stats, source, 'gh'),
-      outcome: 'already_starred_suppressed'
-    })
   }
 
   private async prepareAgentValueMoment(): Promise<AgentValueMomentPreparation> {
@@ -229,7 +221,20 @@ export class StarNagService {
     this.promptVisible = false
     this.promptSession = null
     this.agentValueMoment.clear()
-    this.broadcastHide()
+    broadcastStarNagHide()
+  }
+
+  /**
+   * The window never put this prompt on screen (its toast failed to load). Clear it so a later trigger
+   * can ask again, without a dismissal or cooldown the person never chose. Only the latest prompt,
+   * and only while it is still up: a late report about an older one must not clear a newer prompt.
+   */
+  private releaseUnshown(promptId: unknown): void {
+    if (!this.promptVisible || promptId !== this.lastPromptId) {
+      return
+    }
+    this.promptVisible = false
+    this.promptSession = null
   }
 
   /** Keep legacy threshold fields coherent for old builds/dashboards while applying cross-version dismissal cooldown. */

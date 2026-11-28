@@ -31,6 +31,26 @@ export function resolvePluginUpdateReviews(handled: readonly PluginUpdateReviewN
   }))
 }
 
+/**
+ * Tells main whether these notices reached the screen. Shown, main records them as told. Not shown
+ * (the toast failed to load), they leave the toast and main offers them again on its next take.
+ */
+export function settlePluginUpdateReviews(
+  notices: readonly PluginUpdateReviewNotice[],
+  shown: boolean
+): void {
+  if (!shown) {
+    resolvePluginUpdateReviews(notices)
+  }
+  void window.api?.plugins
+    ?.settleUpdateReviewNotices?.({
+      shown,
+      notices: notices.map(({ pluginKey, version }) => ({ pluginKey, version }))
+    })
+    // Why ignored: an older host has nothing to settle, and an unsettled notice is told again later.
+    .catch(() => undefined)
+}
+
 /** The toast's identity: a new set of versions remounts it so it reloads what it shows. */
 export const pluginUpdateReviewNoticesKey = (
   notices: readonly PluginUpdateReviewNotice[]

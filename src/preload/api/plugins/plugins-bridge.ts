@@ -109,6 +109,8 @@ export const pluginsApi = {
   getAutoUpdateState: () => ipcRenderer.invoke('plugins:getAutoUpdateState'),
   takeRequiredPluginFailures: () => ipcRenderer.invoke('plugins:takeRequiredPluginFailures'),
   takeUpdateReviewNotices: () => ipcRenderer.invoke('plugins:takeUpdateReviewNotices'),
+  settleUpdateReviewNotices: (settled) =>
+    ipcRenderer.invoke('plugins:settleUpdateReviewNotices', settled),
   getInstallCounts: () => ipcRenderer.invoke('plugins:getInstallCounts'),
   onInstallCountsChanged: (callback): (() => void) => {
     const listener = (): void => callback()

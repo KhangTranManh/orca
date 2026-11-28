@@ -47,3 +47,9 @@ export type PluginUpdateReviewNotice = PluginUpdateHold & {
   name: string
   publisher: string
 }
+
+/** What a window did with review notices it took: shown on screen, or handed back to tell later. */
+export type PluginUpdateReviewSettlement = {
+  shown: boolean
+  notices: readonly Pick<PluginUpdateReviewNotice, 'pluginKey' | 'version'>[]
+}

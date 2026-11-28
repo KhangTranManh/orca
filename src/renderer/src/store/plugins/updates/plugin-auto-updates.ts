@@ -30,7 +30,7 @@ export function announcePluginAutoUpdates(updated: PluginAutoUpdateEvent['update
 
 let watching = false
 
-/** Shows held updates main has not told yet; main marks them told, so each version shows once. */
+/** Shows held updates main has not told; main records a version told once its toast shows. */
 async function announceUntoldUpdateReviews(): Promise<void> {
   const plugins = window.api?.plugins
   if (!plugins?.takeUpdateReviewNotices) {

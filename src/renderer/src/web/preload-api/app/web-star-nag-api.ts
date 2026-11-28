@@ -15,7 +15,8 @@ export function createWebStarNagApi(): Partial<PreloadApi> {
       forceShow: () => Promise.resolve(),
       agentValueMoment: () => Promise.resolve({ status: 'skipped' }),
       showAgentValueMoment: () => Promise.resolve(),
-      onboardingCompleted: () => Promise.resolve()
+      onboardingCompleted: () => Promise.resolve(),
+      releaseUnshown: () => Promise.resolve()
     }
   }
 }

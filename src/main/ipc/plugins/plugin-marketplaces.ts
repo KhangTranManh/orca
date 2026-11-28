@@ -33,7 +33,7 @@ export type PluginMarketplaceHandlerServices = {
   marketplace: PluginMarketplaceService
   installer: PluginMarketplaceInstaller
   autoUpdater?: Pick<PluginAutoUpdater, 'getState'>
-  reviewNotices?: Pick<PluginUpdateReviewNotices, 'take'>
+  reviewNotices?: Pick<PluginUpdateReviewNotices, 'take' | 'settle'>
   installStats?: Pick<PluginInstallStatsService, 'getInstallCounts'>
 }
 
@@ -70,6 +70,19 @@ const installMarketplacePluginSchema = lazyZodSchema(() =>
 const installedPluginSchema = lazyZodSchema(() =>
   z.strictObject({
     pluginKey: z.string().refine(isQualifiedPluginKey, 'invalid qualified plugin key')
+  })
+)
+const settleUpdateReviewNoticesSchema = lazyZodSchema(() =>
+  z.strictObject({
+    shown: z.boolean(),
+    notices: z
+      .array(
+        z.strictObject({
+          pluginKey: z.string().max(256),
+          version: z.string().max(256)
+        })
+      )
+      .max(500)
   })
 )
 
@@ -183,7 +196,16 @@ export function registerPluginMarketplaceHandlers(
   )
   ipc.handle(
     'plugins:takeUpdateReviewNotices',
-    (): Promise<PluginUpdateReviewNotice[]> => services.reviewNotices?.take() ?? Promise.resolve([])
+    (event): Promise<PluginUpdateReviewNotice[]> =>
+      services.reviewNotices?.take(event.sender.id) ?? Promise.resolve([])
+  )
+  ipc.handle(
+    'plugins:settleUpdateReviewNotices',
+    (event, args: unknown): Promise<void> =>
+      services.reviewNotices?.settle(
+        event.sender.id,
+        settleUpdateReviewNoticesSchema.parse(args)
+      ) ?? Promise.resolve()
   )
   // Why never rejects: counts are decoration; a failure just hides them.
   ipc.handle(
