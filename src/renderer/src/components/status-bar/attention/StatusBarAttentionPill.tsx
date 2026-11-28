@@ -147,14 +147,17 @@ export function StatusBarAttentionPillView({
         side="top"
         align="end"
         sideOffset={6}
-        className="max-h-[min(32rem,var(--radix-popover-content-available-height))] w-80 max-w-[calc(100vw-1rem)] overflow-y-auto scrollbar-sleek"
+        className="w-80 max-w-[calc(100vw-1rem)]"
       >
-        <StatusBarAttentionPopoverBody
-          hosts={hosts}
-          notices={notices}
-          cliGroups={cliGroups}
-          actions={actions}
-        />
+        {/* Why a wrapper: the popover owns its own styling; the scroll box lives inside it. */}
+        <div className="max-h-[min(32rem,var(--radix-popover-content-available-height))] overflow-y-auto scrollbar-sleek">
+          <StatusBarAttentionPopoverBody
+            hosts={hosts}
+            notices={notices}
+            cliGroups={cliGroups}
+            actions={actions}
+          />
+        </div>
       </PopoverContent>
     </Popover>
   )
