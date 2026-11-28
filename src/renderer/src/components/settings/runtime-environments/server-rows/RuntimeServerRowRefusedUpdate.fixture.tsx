@@ -81,37 +81,60 @@ const refusedDetails: RuntimeHostDetails = {
   error: null
 }
 
-function rows(width: number): ReturnType<typeof defineFixture> {
+function rows(scenes: Scene[]): ReturnType<typeof defineFixture>['render'] {
+  return () => (
+    <div className="divide-y divide-border rounded-lg border border-border bg-card">
+      {scenes.map((scene, index) => (
+        <RuntimeServerRow
+          key={scene.id}
+          environment={environment(scene, index)}
+          details={refusedDetails}
+          isActive={false}
+          remoteUpdate={entry(scene)}
+          remoteServerUpdatesRunning={false}
+          connecting={false}
+          switching={false}
+          disconnecting={false}
+          removing={false}
+          isBusy={false}
+          onOpenUpdate={() => {}}
+          onDisconnect={() => {}}
+          onConnect={() => {}}
+          onRemove={() => {}}
+        />
+      ))}
+    </div>
+  )
+}
+
+function fixture(scenes: Scene[], width: number): ReturnType<typeof defineFixture> {
   return defineFixture({
     width,
     store: {
-      runtimeStatusByEnvironmentId: new Map(SCENES.map((scene) => [scene.id, refused(scene)]))
+      runtimeStatusByEnvironmentId: new Map(scenes.map((scene) => [scene.id, refused(scene)]))
     },
-    render: () => (
-      <div className="divide-y divide-border rounded-lg border border-border bg-card">
-        {SCENES.map((scene, index) => (
-          <RuntimeServerRow
-            key={scene.id}
-            environment={environment(scene, index)}
-            details={refusedDetails}
-            isActive={false}
-            remoteUpdate={entry(scene)}
-            remoteServerUpdatesRunning={false}
-            connecting={false}
-            switching={false}
-            disconnecting={false}
-            removing={false}
-            isBusy={false}
-            onOpenUpdate={() => {}}
-            onDisconnect={() => {}}
-            onConnect={() => {}}
-            onRemove={() => {}}
-          />
-        ))}
-      </div>
-    )
+    render: rows(scenes)
   })
 }
 
-export const refusedUpdate = rows(720)
-export const narrowestRefusedUpdate = rows(248)
+export const refusedUpdate = fixture(SCENES, 720)
+export const narrowestRefusedUpdate = fixture(SCENES, 248)
+
+// Re-pair stays the row's action; its ⋯ menu is where Update used to linger.
+const REVOKED: Scene = { id: 'example-revoked', phase: 'failed', blockedReason: 'access-revoked' }
+export const revokedUpdateMenu = defineFixture({
+  width: 720,
+  store: { runtimeStatusByEnvironmentId: new Map([[REVOKED.id, refused(REVOKED)]]) },
+  render: rows([REVOKED]),
+  interact: async (frame) => {
+    frame.querySelector<HTMLButtonElement>('button[aria-label^="More actions"]')?.dispatchEvent(
+      new PointerEvent('pointerdown', {
+        bubbles: true,
+        cancelable: true,
+        button: 0,
+        pointerType: 'mouse'
+      })
+    )
+    await new Promise((resolve) => setTimeout(resolve, 120))
+  }
+})
