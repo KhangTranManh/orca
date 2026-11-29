@@ -12,6 +12,7 @@ import { LOOK_AROUND_REFUSAL, REPLY_ONLY_REFUSAL } from '../../../bots/bot-look-
 import { assertLookAroundMayCall } from '../look-around-rpc-guard'
 import { AUTOMATION_METHODS } from './automations/automations'
 import { BOT_LOOK_AROUND_METHODS } from './bots-look-around'
+import { DESKTOP_RPC_CALLER, LOCAL_CLI_RPC_CALLER } from '../callers/rpc-caller-identity'
 
 const chatLines = vi.hoisted((): unknown[] => [])
 vi.mock('../../../bots/bot-session-tabs', () => ({
@@ -25,6 +26,13 @@ vi.mock('../../../native-chat/agent-session-wire/host/structured-agent-session-r
       chatLines.push(entry)
     }
   })
+}))
+
+// The bot's Home chat: what Start sent there, settled once the chat holds it.
+const admitToChat = vi.hoisted(() => vi.fn(async (_botId: string, _text: string) => {}))
+vi.mock('../../../bots/bot-chat-session', () => ({ runtimeBotChats: () => ({}) }))
+vi.mock('../../../bots/bot-chat-admit', () => ({
+  admitToChat: (_chats: unknown, botId: string, text: string) => admitToChat(botId, text)
 }))
 
 const lookNow = vi.hoisted((): { outcome: unknown } => ({ outcome: { started: true } }))
@@ -101,6 +109,82 @@ describe('Look around over RPC', () => {
     })
     expect(await dispatcher.dispatch(request('bots.suggestions.dismiss', act))).toMatchObject({
       ok: false
+    })
+  })
+
+  describe('Start with send, from a person', () => {
+    const owner = { caller: DESKTOP_RPC_CALLER, clientKind: 'runtime' as const }
+    async function listed() {
+      const look = lookRuntime()
+      await look.dispatcher.dispatch(
+        request('bots.suggest', { ...idea, callerSessionId: 'look-1' })
+      )
+      const act = { botId: 'b1', suggestionId: look.runtime.lookAround.get('b1').suggestions[0].id }
+      admitToChat.mockReset()
+      admitToChat.mockResolvedValue(undefined)
+      return { ...look, act }
+    }
+
+    it("sends the ask to the bot's Home chat once, and a second Start is refused", async () => {
+      const { dispatcher, act } = await listed()
+
+      expect(
+        await dispatcher.dispatch(request('bots.suggestions.start', { ...act, send: true }), owner)
+      ).toMatchObject({ ok: true, result: { ask: 'Review PR #12', sent: true } })
+      expect(
+        await dispatcher.dispatch(request('bots.suggestions.start', { ...act, send: true }), owner)
+      ).toMatchObject({ ok: false, error: { message: expect.stringContaining('already_started') } })
+
+      expect(admitToChat).toHaveBeenCalledTimes(1)
+      expect(admitToChat).toHaveBeenCalledWith('b1', 'Review PR #12')
+    })
+
+    it('hands the ask back to draft when the Chat does not take it', async () => {
+      const { dispatcher, act } = await listed()
+      admitToChat.mockRejectedValueOnce(new Error('agent_session_ownership_unknown'))
+      vi.spyOn(console, 'warn').mockImplementationOnce(() => {})
+
+      const started = await dispatcher.dispatch(
+        request('bots.suggestions.start', { ...act, send: true }),
+        owner
+      )
+
+      expect(started).toMatchObject({ ok: true, result: { ask: 'Review PR #12' } })
+      expect(started).not.toMatchObject({ result: { sent: expect.anything() } })
+    })
+
+    it('sends nothing for a client that does not ask, or for an agent', async () => {
+      const { dispatcher, runtime, act } = await listed()
+
+      expect(await dispatcher.dispatch(request('bots.suggestions.start', act), owner)).toEqual(
+        expect.objectContaining({ ok: true, result: { ask: 'Review PR #12' } })
+      )
+      const other = { title: 'Review #13', why: 'Asked for you', ask: 'Review PR #13' }
+      await dispatcher.dispatch(request('bots.suggest', { ...other, callerSessionId: 'look-1' }))
+      const next = runtime.lookAround
+        .get('b1')
+        .suggestions.find((entry) => entry.title === other.title)!
+      expect(
+        await dispatcher.dispatch(
+          request('bots.suggestions.start', { botId: 'b1', suggestionId: next.id, send: true }),
+          { caller: LOCAL_CLI_RPC_CALLER }
+        )
+      ).toEqual(expect.objectContaining({ ok: true, result: { ask: 'Review PR #13' } }))
+
+      expect(admitToChat).not.toHaveBeenCalled()
+    })
+
+    // A host from before `send` takes it under the same params as Dismiss: an unknown key is dropped,
+    // not refused, so it hands the ask back and the new client drafts it.
+    it('an older host, which knows no send, still hands the ask back', async () => {
+      const { dispatcher, act } = await listed()
+
+      expect(
+        await dispatcher.dispatch(
+          request('bots.suggestions.dismiss', { ...act, send: true }),
+          owner
+        )
+      ).toMatchObject({ ok: true, result: { dismissed: true } })
     })
   })
 

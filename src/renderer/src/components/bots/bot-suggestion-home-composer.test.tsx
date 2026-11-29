@@ -276,6 +276,35 @@ afterEach(() => {
   setNativeChatComposerDraftStorageForTests(null)
 })
 
+describe('a Suggestion’s Start, sent by the host', () => {
+  it('opens Home with nothing drafted when the host sent the request to its chat', async () => {
+    mocks.rpc.mockImplementation(async (_target: unknown, method: string) => {
+      if (method === 'bots.suggestions.start') {
+        return { ask: ASK, sent: true }
+      }
+      if (method === 'bots.chat.open') {
+        return { sessionId: HOME_CHAT }
+      }
+      return method === 'bots.list' ? { bots: [bot] } : {}
+    })
+    renderBotPage('background')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }))
+
+    await waitFor(() => expect(mocks.activateHomeTabHere).toHaveBeenCalled())
+    expect(mocks.rpc).toHaveBeenCalledWith(expect.anything(), 'bots.suggestions.start', {
+      botId: bot.id,
+      suggestionId: 's1',
+      send: true
+    })
+    for (let frame = 0; frame < 8; frame += 1) {
+      await act(() => new Promise((resolve) => requestAnimationFrame(() => resolve(undefined))))
+    }
+    expect(composerText()).toBe('')
+  })
+})
+
+// A host that hands the request back (one from before Start sent it, or whose chat refused it).
 describe('a Suggestion’s Start, into Home’s composer', () => {
   it.each<[string, HomeView]>([
     ['kept in the background behind the bot’s page', 'background'],

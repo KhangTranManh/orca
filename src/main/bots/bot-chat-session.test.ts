@@ -11,6 +11,7 @@ import {
   botWorkspaceSelector,
   type BotChatHost
 } from './bot-chat-session'
+import { admitToChat } from './bot-chat-admit'
 import { BOT_CHAT_NAME, releaseReplacedHomes, type BotHomeHost } from './bot-home-chat-name'
 
 function makeBot(overrides: Partial<Bot> = {}): Bot {
@@ -303,6 +304,72 @@ describe('bot Chat', () => {
     expect(host.waitForSendSettlement).toHaveBeenCalledTimes(1)
     started()
     expect((await kickoff).sessionId).toBe(opened)
+  })
+
+  describe("a person's message, settled once the Chat holds it", () => {
+    // The host's answer to a send: the Chat reads only whether it is ok and the submission's state.
+    function answer(value: object): never {
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the Chat reads only `ok`, the refusal's message and the submission's dispatch state.
+      return value as never
+    }
+    const submission = (dispatchState: 'pending' | 'rejected') =>
+      answer({
+        ok: true,
+        value: { clientMessageId: 'm1', submission: { clientMessageId: 'm1', dispatchState } }
+      })
+    const pending = () => submission('pending')
+
+    it('queues it behind a running turn as a person, whatever the follow-up setting', async () => {
+      const { chats, host } = setup()
+
+      await admitToChat(chats, 'bot-1', 'Review PR #12')
+
+      expect(host.send).toHaveBeenCalledWith(
+        { callerKey: 'bot-chat:bot-1' },
+        expect.objectContaining({
+          envelope: expect.objectContaining({ sessionId: await chats.ensure('bot-1') }),
+          delivery: 'queue-if-active',
+          personsMessage: true,
+          body: { kind: 'message', role: 'user', blocks: [{ type: 'text', text: 'Review PR #12' }] }
+        })
+      )
+    })
+
+    it('settles while the agent is still starting, and its delivery runs on', async () => {
+      const { chats, host } = setup()
+      host.send.mockResolvedValueOnce(pending())
+      let settle = (): void => {}
+      host.waitForSendSettlement.mockImplementationOnce(
+        () => new Promise((resolve) => (settle = () => resolve(undefined)))
+      )
+
+      await admitToChat(chats, 'bot-1', 'Review PR #12')
+
+      expect(host.waitForSendSettlement).toHaveBeenCalledTimes(1)
+      settle()
+    })
+
+    it('throws when the Chat refuses it or rejects it outright', async () => {
+      const { chats, host } = setup()
+      host.send.mockResolvedValueOnce(
+        answer({
+          ok: false,
+          refusal: { code: 'agent_session_ownership_unknown', message: 'not attached' }
+        })
+      )
+      await expect(admitToChat(chats, 'bot-1', 'a')).rejects.toThrow('not attached')
+
+      host.send.mockResolvedValueOnce(submission('rejected'))
+      await expect(admitToChat(chats, 'bot-1', 'b')).rejects.toThrow('did not take')
+    })
+
+    it('a failure after the Chat took it does not reach the caller', async () => {
+      const { chats, host } = setup()
+      host.send.mockResolvedValueOnce(pending())
+      host.waitForSendSettlement.mockRejectedValueOnce(new Error('agent exited'))
+
+      await expect(admitToChat(chats, 'bot-1', 'Review PR #12')).resolves.toBeUndefined()
+    })
   })
 
   it('refuses an unknown bot', async () => {
