@@ -17,10 +17,13 @@ import type { AddProjectFlow } from './use-add-project-flow'
 
 export function AddProjectDrawers<Tag>({
   flow,
-  visible
+  visible,
+  zIndex
 }: {
   flow: AddProjectFlow<Tag>
   visible: boolean
+  /** Above a sheet the flow was opened from that stays mounted, such as Tasks' project item. */
+  zIndex?: number
 }) {
   const t = useMobileTranslation()
   const styles = useThemedStyles(stylesSheet)
@@ -28,7 +31,11 @@ export function AddProjectDrawers<Tag>({
   if (!host) {
     // The chosen computer dropped out: say so and offer the way out, never another computer's sheets.
     return (
-      <BottomDrawer visible={visible && page !== null && page !== 'transition'} onClose={flow.exit}>
+      <BottomDrawer
+        zIndex={zIndex}
+        visible={visible && page !== null && page !== 'transition'}
+        onClose={flow.exit}
+      >
         <SheetHeader
           title={t('projectAdmission.addProject', 'Add project')}
           onBack={{ label: t('common.back', 'Back'), onPress: flow.exit }}
@@ -51,7 +58,11 @@ export function AddProjectDrawers<Tag>({
   const browsing = page === 'folder' || page === 'cloneInto' || page === 'createIn'
   return (
     <>
-      <BottomDrawer visible={visible && page === 'choose'} onClose={() => flow.back('choose')}>
+      <BottomDrawer
+        zIndex={zIndex}
+        visible={visible && page === 'choose'}
+        onClose={() => flow.back('choose')}
+      >
         <SheetHeader
           title={t('projectAdmission.addProject', 'Add project')}
           subtitle={onHost}
@@ -77,6 +88,7 @@ export function AddProjectDrawers<Tag>({
       </BottomDrawer>
 
       <BottomDrawer
+        zIndex={zIndex}
         visible={visible && browsing}
         onClose={() => page && page !== 'transition' && flow.back(page)}
         fillAvailable
@@ -111,8 +123,18 @@ export function AddProjectDrawers<Tag>({
         ) : null}
       </BottomDrawer>
 
-      <CloneRepositorySheet visible={visible && page === 'clone'} flow={flow} subtitle={onHost} />
-      <NewRepositorySheet visible={visible && page === 'create'} flow={flow} subtitle={onHost} />
+      <CloneRepositorySheet
+        zIndex={zIndex}
+        visible={visible && page === 'clone'}
+        flow={flow}
+        subtitle={onHost}
+      />
+      <NewRepositorySheet
+        zIndex={zIndex}
+        visible={visible && page === 'create'}
+        flow={flow}
+        subtitle={onHost}
+      />
     </>
   )
 }

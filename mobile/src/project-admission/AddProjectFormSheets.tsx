@@ -39,6 +39,7 @@ export function CloneRepositorySheet<Tag>(props: {
   visible: boolean
   flow: AddProjectFlow<Tag>
   subtitle: string
+  zIndex?: number
 }) {
   const t = useMobileTranslation()
   const colors = useMobileColors()
@@ -81,6 +82,7 @@ export function CloneRepositorySheet<Tag>(props: {
     )
   return (
     <BottomDrawer
+      zIndex={props.zIndex}
       visible={props.visible}
       onClose={() => (job.status === 'idle' ? flow.back('clone') : flow.exit())}
     >
@@ -191,6 +193,7 @@ export function NewRepositorySheet<Tag>(props: {
   visible: boolean
   flow: AddProjectFlow<Tag>
   subtitle: string
+  zIndex?: number
 }) {
   const t = useMobileTranslation()
   const styles = useThemedStyles(stylesSheet)
@@ -201,6 +204,7 @@ export function NewRepositorySheet<Tag>(props: {
   const ready = form.name.trim() !== '' && form.parent !== null
   return (
     <BottomDrawer
+      zIndex={props.zIndex}
       visible={props.visible}
       dismissible={!form.creating}
       onClose={() => flow.back('create')}
