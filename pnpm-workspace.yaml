@@ -136,3 +136,5 @@ patchedDependencies:
 permissions:
   agent-browser:
     skills: false
+minimumReleaseAgeExclude:
+  - '@stablyai/electron-native-loaders@0.1.0'
